@@ -49,7 +49,7 @@ import {
   type ReportTier,
   runUrlOf,
 } from "../../pipelines/admit";
-import { type Caller, callerOf } from "./caller";
+import { type AuthenticatedCaller, authenticatedCallerOf } from "./caller";
 import { required } from "./required";
 
 export interface DeploymentServiceDeps {
@@ -158,7 +158,7 @@ function stamped<M extends { trigger?: Trigger; ci?: CI }>(message: M, reporter:
 export function deploymentService(
   deps: DeploymentServiceDeps,
 ): ServiceImpl<typeof DeploymentService> {
-  async function admitted(caller: Caller, admission: Admission): Promise<Admitted> {
+  async function admitted(caller: AuthenticatedCaller, admission: Admission): Promise<Admitted> {
     switch (caller.kind) {
       case "session":
         return {
@@ -222,7 +222,7 @@ export function deploymentService(
   return {
     async start(request, context) {
       const started = required(request.deployment, "deployment");
-      const reporter = await admitted(callerOf(context), {
+      const reporter = await admitted(authenticatedCallerOf(context), {
         projectId: request.projectId,
         tier: tierOf(started.environment),
         environmentIdentity: started.environment?.identity ?? "",
@@ -241,7 +241,7 @@ export function deploymentService(
 
     async report(request, context) {
       const reported = required(request.deployment, "deployment");
-      const reporter = await admitted(callerOf(context), {
+      const reporter = await admitted(authenticatedCallerOf(context), {
         projectId: request.projectId,
         tier: tierOf(reported.environment),
         environmentIdentity: reported.environment?.identity ?? "",
@@ -267,7 +267,7 @@ export function deploymentService(
 
     async recordEnvironmentEvent(request, context) {
       const event = required(request.event, "event");
-      const reporter = await admitted(callerOf(context), {
+      const reporter = await admitted(authenticatedCallerOf(context), {
         projectId: request.projectId,
         tier: tierOf(event.environment),
         environmentIdentity: event.environment?.identity ?? "",
