@@ -141,6 +141,35 @@ export type DeploymentTopology = {
   variableGroups?: DeploymentVariableGroup[];
 };
 
+export type EstimateProfile = "light" | "moderate" | "heavy";
+
+export type ResourceEstimateStatus = "priced" | "free" | "unsupported" | "no-price";
+
+export type DeploymentEstimateResource = {
+  resource: string;
+  status: ResourceEstimateStatus;
+  monthlyFixed: string;
+  monthlyUsage: string;
+  unpriced: string[];
+};
+
+export type DeploymentEstimateCoverage = {
+  supported: number;
+  free: number;
+  unsupported: number;
+  noPrice: number;
+};
+
+export type DeploymentEstimate = {
+  currency: string;
+  profile: EstimateProfile;
+  monthlyFixed: string;
+  monthlyUsage: string;
+  resources: DeploymentEstimateResource[];
+  coverage: DeploymentEstimateCoverage;
+  notes: string[];
+};
+
 type Stamped = {
   deployedAt: AnyPgColumn;
   startedAt: AnyPgColumn;
@@ -183,6 +212,7 @@ export const deployment = pgTable(
       .$type<DeploymentTopology>()
       .notNull()
       .default({ apps: [], resources: [], usages: [] }),
+    estimate: jsonb("estimate").$type<DeploymentEstimate>(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (table) => [

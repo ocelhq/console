@@ -22,6 +22,7 @@
     "@console/endpoints": "workspace:*",
     "@console/git": "workspace:*",
     "@console/infra": "workspace:*",
+    "@console/pricing": "workspace:*",
     "drizzle-orm": "catalog:",
     "jsonc-parser": "^3.3.1",
     "ocel": "catalog:",
