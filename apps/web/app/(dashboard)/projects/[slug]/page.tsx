@@ -4,7 +4,9 @@ import { and, eq } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { requireOrganization } from "@/lib/access";
+import { deploymentHref } from "@/lib/deployment-view";
 import { type Ended, latestDeployments } from "@/lib/deployments";
+import { costOf } from "@/lib/estimate";
 import { jobActivity } from "@/lib/job-activity";
 import { tierOf, withTier } from "@/lib/tier";
 import { JobActivity } from "./overview/activity";
@@ -21,13 +23,17 @@ function Framed({ activity, children }: { activity: ReactNode; children: ReactNo
   );
 }
 
-function provenanceOf(record: Ended<Deployment>): Provenance {
+function provenanceOf(record: Ended<Deployment>, slug: string): Provenance {
   return {
     deployedAt: record.deployedAt.toISOString(),
     promotionId: record.promotionId,
     tag: record.tag,
     providerName: record.providerName,
     providerRegion: record.providerRegion,
+    cost: record.estimate && {
+      estimate: costOf(record.estimate),
+      href: `${deploymentHref(slug, record.id)}#cost`,
+    },
   };
 }
 
@@ -86,6 +92,7 @@ export default async function ProjectPage({
       tag: null,
       providerName: latest.providerName,
       providerRegion: latest.providerRegion,
+      cost: null,
     };
     return (
       <Framed activity={activity}>
@@ -105,7 +112,7 @@ export default async function ProjectPage({
         {lastPromoted ? (
           <ServiceMap
             topology={lastPromoted.topology}
-            provenance={provenanceOf(lastPromoted)}
+            provenance={provenanceOf(lastPromoted, slug)}
             failure={failure}
             now={now}
           />
@@ -118,7 +125,7 @@ export default async function ProjectPage({
 
   return (
     <Framed activity={activity}>
-      <ServiceMap topology={latest.topology} provenance={provenanceOf(latest)} now={now} />
+      <ServiceMap topology={latest.topology} provenance={provenanceOf(latest, slug)} now={now} />
     </Framed>
   );
 }
