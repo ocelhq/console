@@ -1,5 +1,8 @@
+"use no memo";
+
 import { ArrowRightIcon } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
+import { useStore } from "../context";
 import { cn } from "../lib/classnames";
 import { role } from "../lib/type";
 import {
@@ -9,18 +12,20 @@ import {
   names,
   readersOf,
   referenceLine,
+  setForOptions,
   sizeLine,
   type Variant,
   variantAt,
   whenLine,
 } from "../model";
 import { useValue } from "../signals";
-import { catalogue, closeDrawer, drawer, history, historyError, problems, state } from "../store";
 import { Chip, SectionLabel } from "./Chip";
 import { Fault } from "./Fault";
+import { Button } from "./ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "./ui/sheet";
 
 export function Drawer() {
+  const { catalogue, closeDrawer, drawer, problems } = useStore();
   const at = useValue(drawer);
   const known = useValue(catalogue);
   const trouble = useValue(problems);
@@ -52,6 +57,7 @@ export function Drawer() {
             )}
             <SectionLabel className="mt-6">History</SectionLabel>
             <History />
+            <Manage row={row} variant={variant} />
           </div>
         </SheetContent>
       )}
@@ -80,6 +86,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 }
 
 function Facts({ row, variant }: { row: MatrixRow; variant: Variant }) {
+  const { state } = useStore();
   const apps = useValue(state)?.matrix.apps ?? [];
   const readers = readersOf(row, apps);
   const scope = row.scope ?? [];
@@ -137,6 +144,7 @@ function Facts({ row, variant }: { row: MatrixRow; variant: Variant }) {
 }
 
 function History() {
+  const { history, historyError } = useStore();
   const failed = useValue(historyError);
   const versions = useValue(history);
   if (failed) {
@@ -162,5 +170,60 @@ function History() {
         </li>
       ))}
     </ul>
+  );
+}
+
+function Manage({ row, variant }: { row: MatrixRow; variant: Variant }) {
+  const { ability, askRemoval, catalogue, closeDrawer, saving, setFor } = useStore();
+  const can = useValue(ability);
+  const known = useValue(catalogue);
+  const busy = useValue(saving);
+  if (!can.write) return null;
+  const env = variant.at.environment;
+  const folders =
+    variant.at.folder === "" && env === "" && !(variant.owner && !variant.owner.canCreate)
+      ? setForOptions(known, row)
+      : [];
+  const removable = variant.set && !variant.reference && !variant.owner;
+  if (folders.length === 0 && !removable) return null;
+  const removal = variant.orphaned
+    ? `Remove the ${env} override`
+    : env === ""
+      ? "Remove this value"
+      : `Remove the ${env} override`;
+  return (
+    <>
+      <SectionLabel className="mt-6">Manage</SectionLabel>
+      <div className="flex flex-col items-start gap-2">
+        {folders.map((folder) => (
+          <Button
+            key={folder}
+            variant="outline"
+            size="sm"
+            data-action="set-for"
+            onClick={() => {
+              closeDrawer();
+              setFor({ key: row.key, folder, environment: "" });
+            }}
+          >
+            Set a value for {folder} only
+          </Button>
+        ))}
+        {removable && (
+          <Button
+            variant="destructive"
+            size="sm"
+            data-action="remove"
+            disabled={busy}
+            onClick={() => {
+              closeDrawer();
+              askRemoval([variant.at]);
+            }}
+          >
+            {removal}
+          </Button>
+        )}
+      </div>
+    </>
   );
 }

@@ -1,21 +1,24 @@
+"use no memo";
+
 import { TrashIcon } from "@phosphor-icons/react";
+import { useStore } from "../context";
 import { cn } from "../lib/classnames";
 import { role } from "../lib/type";
 import { coordinateKey, plural } from "../model";
 import { useValue } from "../signals";
-import {
-  ability,
-  askRemoval,
-  clearSelection,
-  hideSelected,
-  revealSelected,
-  saving,
-  selected,
-  variants,
-} from "../store";
 import { Button } from "./ui/button";
 
 export function BulkBar() {
+  const {
+    ability,
+    askRemoval,
+    clearSelection,
+    hideSelected,
+    revealSelected,
+    saving,
+    selected,
+    variants,
+  } = useStore();
   const picked = useValue(selected);
   const known = useValue(variants);
   const busy = useValue(saving);

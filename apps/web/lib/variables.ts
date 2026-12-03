@@ -3,6 +3,7 @@ import type { Deployment, DeploymentTopology, DeploymentVariable, Tier } from "@
 import type {
   Ability,
   AppResolution,
+  Awaiting,
   Cell,
   Class,
   EnvSource,
@@ -14,6 +15,7 @@ import type {
   VariableGroup,
 } from "@ocelhq/variables-ui";
 import { envSourceGroup } from "@ocelhq/variables-ui/model";
+import type { Unreleased } from "./released";
 import { otherTier } from "./tier";
 
 type Declared = DeploymentVariable & { folders: Set<string>; scopes: Set<string> };
@@ -44,6 +46,14 @@ function declaredOf(topology: DeploymentTopology): Map<string, Declared> {
     }
   }
   return out;
+}
+
+export function classesOf(topology: DeploymentTopology): (key: string) => Class {
+  const declared = declaredOf(topology);
+  return (key) => {
+    const variable = declared.get(key);
+    return variable ? classOf(variable.class) : "secret";
+  };
 }
 
 function foldersOf(topology: DeploymentTopology, declared: Map<string, Declared>): string[] {
@@ -206,6 +216,7 @@ export function matrixOf(
     return {
       key,
       class: variable ? classOf(variable.class) : "plain",
+      ...(!variable && { unclassified: true as const }),
       ...(variable?.description && { description: variable.description }),
       ...(variable && variable.scopes.size > 0 ? { scope: [...variable.scopes] } : {}),
       ...(variable?.group && { group: variable.group }),
@@ -244,7 +255,9 @@ export function stateOf(
   can: Ability,
   values: "live" | "unknown" = "live",
   envSource?: EnvSource,
+  unreleased: readonly Unreleased[] = [],
 ): State {
+  const matrix = matrixOf(topology, stored, tier === "preview" ? environments : [], envSource);
   return {
     slug,
     tier,
@@ -252,9 +265,42 @@ export function stateOf(
     values,
     can,
     environments: [...environments],
-    matrix: matrixOf(topology, stored, tier === "preview" ? environments : [], envSource),
+    matrix: values === "live" ? withAwaiting(matrix, unreleased) : matrix,
     ...(envSource && { envSource }),
   };
+}
+
+function withAwaiting(matrix: State["matrix"], unreleased: readonly Unreleased[]): State["matrix"] {
+  const add = (to: { awaiting?: Awaiting[] }, change: Unreleased) => {
+    const place = { app: change.app, environment: change.environment };
+    if (
+      to.awaiting?.some(
+        (known) => known.app === place.app && known.environment === place.environment,
+      )
+    ) {
+      return;
+    }
+    to.awaiting = [...(to.awaiting ?? []), place];
+  };
+  const rows = matrix.rows.map((row) => ({
+    ...row,
+    cells: row.cells.map((cell) => ({
+      ...cell,
+      ...(cell.overrides && { overrides: cell.overrides.map((override) => ({ ...override })) }),
+    })),
+  }));
+  for (const change of unreleased) {
+    const cell = rows
+      .find((row) => row.key === change.key)
+      ?.cells.find((candidate) => candidate.folder === change.folder);
+    if (!cell) {
+      continue;
+    }
+    const override =
+      change.at === "" ? undefined : cell.overrides?.find((o) => o.environment === change.at);
+    add(override ?? cell, change);
+  }
+  return { ...matrix, rows };
 }
 
 export type Latest = Pick<

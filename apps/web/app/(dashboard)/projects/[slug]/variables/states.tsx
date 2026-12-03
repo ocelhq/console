@@ -1,4 +1,5 @@
 import type { RefusalReason } from "@console/connectors";
+import type { ReactNode } from "react";
 import { targetOf } from "@/lib/providers";
 import { CommandPane } from "../../../command-pane";
 import { PageNotice as Notice, noticeBody } from "../../../page-shell";
@@ -16,35 +17,72 @@ export function NeverDeployed() {
   );
 }
 
-export function NoConnector({ vendor }: { vendor: string | null }) {
-  if (!targetOf(vendor).own) {
+interface Blocked {
+  heading: string;
+  body: ReactNode;
+  command?: string | undefined;
+  role?: "alert";
+}
+
+function Blocking({ tier, blocked }: { tier?: string | undefined; blocked: Blocked }) {
+  if (tier) {
     return (
-      <Notice heading="Values live in Ocel Cloud">
-        <p className={noticeBody}>
-          The keys below are what your last deploy reported. The values themselves are stored in
-          Ocel Cloud, and the console reads them through Ocel Cloud’s connector, which this console
-          has no record of yet. The terminal reads them directly.
-        </p>
-        <CommandPane command="ocel env ls" />
-      </Notice>
+      <div
+        role={blocked.role}
+        data-slot="tier-blocked"
+        className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-3 text-sm"
+      >
+        <span className="font-medium text-foreground">
+          {tier.charAt(0).toUpperCase() + tier.slice(1)}: {blocked.heading.toLowerCase()}
+        </span>
+        <span className="max-w-prose text-muted-foreground">{blocked.body}</span>
+        {blocked.command && (
+          <code className="bg-chip px-1 font-mono text-xs text-foreground">{blocked.command}</code>
+        )}
+      </div>
     );
   }
   return (
-    <Notice heading="Values live in your own cloud">
-      <p className={noticeBody}>
-        The keys below are what your last deploy reported. The values themselves are stored in
-        {vendor ? ` your ${vendor} account` : " your own cloud"} and the console never stores them,
-        so reading one needs a connector running there.
-      </p>
-      <CommandPane command="ocel connector add" />
+    <Notice heading={blocked.heading} {...(blocked.role && { role: blocked.role })}>
+      <p className={noticeBody}>{blocked.body}</p>
+      {blocked.command && <CommandPane command={blocked.command} />}
     </Notice>
+  );
+}
+
+export function NoConnector({ vendor, tier }: { vendor: string | null; tier?: string }) {
+  if (!targetOf(vendor).own) {
+    return (
+      <Blocking
+        tier={tier}
+        blocked={{
+          heading: "Values live in Ocel Cloud",
+          body: tier
+            ? "The console has no record of Ocel Cloud’s connector yet, so it shows none of these values."
+            : "Values are stored in Ocel Cloud, and the console reads them through Ocel Cloud’s connector, which this console has no record of yet. Until it does, the console shows none of them, rather than a list it cannot vouch for. The terminal reads them directly.",
+          command: "ocel env ls",
+        }}
+      />
+    );
+  }
+  return (
+    <Blocking
+      tier={tier}
+      blocked={{
+        heading: "Values live in your own cloud",
+        body: tier
+          ? `No connector serves the ${vendor ? `${vendor} ` : ""}account and region ${tier} deploys to, so the console shows none of these values.`
+          : `Values are stored in${vendor ? ` your ${vendor} account` : " your own cloud"} and the console never stores them, so it shows them only through a connector running there. Until one answers, it shows none of them.`,
+        command: "ocel connector add",
+      }}
+    />
   );
 }
 
 const refusals: Record<RefusalReason, { heading: string; body: string; command?: string }> = {
   offline: {
     heading: "The connector isn’t answering",
-    body: "Nothing in your cloud is affected, and your values are untouched. The keys below are what the last deploy reported.",
+    body: "Nothing in your cloud is affected, and your values are untouched. The console shows them again once the connector answers.",
     command: "ocel connector status",
   },
   incompatible: {
@@ -80,19 +118,32 @@ export function Refused({
   reason,
   message,
   provider,
+  tier,
 }: {
   reason: RefusalReason;
   message: string;
   provider: string | null;
+  tier?: string;
 }) {
   const refusal = refusals[reason];
   const command = targetOf(provider).own ? refusal.command : undefined;
   return (
-    <Notice heading={refusal.heading} role="alert">
-      <p className={noticeBody}>{refusal.body}</p>
-      <p className="max-w-prose font-mono text-xs break-words text-muted-foreground">{message}</p>
-      {command && <CommandPane command={command} />}
-    </Notice>
+    <Blocking
+      tier={tier}
+      blocked={{
+        heading: refusal.heading,
+        role: "alert",
+        command,
+        body: tier ? (
+          refusal.body
+        ) : (
+          <>
+            {refusal.body}
+            <span className="mt-3 block max-w-prose font-mono text-xs break-words">{message}</span>
+          </>
+        ),
+      }}
+    />
   );
 }
 

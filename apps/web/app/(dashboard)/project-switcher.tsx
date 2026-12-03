@@ -30,6 +30,7 @@ export function ProjectSwitcher({ projects }: { projects: ProjectOption[] | null
   const router = useRouter();
   const { slug } = useParams<{ slug?: string }>();
   const section = sectionOf(usePathname()) ?? "";
+  const ownTiers = section === "variables";
   const tier = tierOf(useSearchParams().get("env"));
   const anchorRef = useRef<HTMLLIElement>(null);
   const triggerAnchorRef = useRef<HTMLDivElement>(null);
@@ -68,11 +69,13 @@ export function ProjectSwitcher({ projects }: { projects: ProjectOption[] | null
                 <CaretUpDownIcon className="size-4" />
               </ComboboxTrigger>
             </li>
-            <li aria-hidden="true" className="shrink-0 text-dim select-none">
-              /
-            </li>
+            {!ownTiers && (
+              <li aria-hidden="true" className="shrink-0 text-dim select-none">
+                /
+              </li>
+            )}
             <li className="flex shrink-0 items-center gap-0.5">
-              <EnvironmentSwitcher />
+              {!ownTiers && <EnvironmentSwitcher />}
               <Link
                 href={scopeHref(section)}
                 aria-label="Close project"

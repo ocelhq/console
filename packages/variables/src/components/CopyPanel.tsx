@@ -1,4 +1,7 @@
+"use no memo";
+
 import { ArrowRightIcon, CaretRightIcon } from "@phosphor-icons/react";
+import { useStore } from "../context";
 import { cn } from "../lib/classnames";
 import { glyph, role } from "../lib/type";
 import {
@@ -11,16 +14,6 @@ import {
   plural,
 } from "../model";
 import { useValue } from "../signals";
-import {
-  baselines,
-  closeCopy,
-  confirmCopy,
-  copying,
-  state,
-  toggleBranch,
-  toggleCopy,
-  toggleOverwriting,
-} from "../store";
 import { Chip, SectionLabel } from "./Chip";
 import { Fault } from "./Fault";
 import { Button } from "./ui/button";
@@ -35,6 +28,7 @@ import {
 } from "./ui/sheet";
 
 export function CopyPanel() {
+  const { closeCopy, copying, state } = useStore();
   const dialog = useValue(copying);
   const here = useValue(state)?.tier ?? "";
   return (
@@ -45,6 +39,7 @@ export function CopyPanel() {
 }
 
 function Panel({ here }: { here: string }) {
+  const { closeCopy, confirmCopy, copying, toggleOverwriting } = useStore();
   const dialog = useValue(copying)!;
   const { plan, chosen, busy } = dialog;
   const count = [...plan.fills, ...plan.overwrites].filter((cell) =>
@@ -149,6 +144,7 @@ function Panel({ here }: { here: string }) {
 }
 
 function Branch({ branch }: { branch: CopyBranch }) {
+  const { copying, toggleBranch, toggleCopy } = useStore();
   const dialog = useValue(copying)!;
   const open = dialog.open.has(branch.folder);
   const enabled = branch.cells.filter((cell) => !cell.hereSet || dialog.overwriting);
@@ -197,6 +193,7 @@ function Branch({ branch }: { branch: CopyBranch }) {
 }
 
 function Leaf({ cell }: { cell: CopyCell }) {
+  const { copying, toggleCopy } = useStore();
   const dialog = useValue(copying)!;
   const key = coordinateKey(cell.at);
   const locked = cell.hereSet && !dialog.overwriting;
@@ -238,6 +235,7 @@ function Where({ at }: { at: Coordinate }) {
 }
 
 function Here({ cell }: { cell: CopyCell }) {
+  const { baselines } = useStore();
   const revealed = useValue(baselines).get(coordinateKey(cell.at));
   if (!cell.hereSet) return <span className="text-muted-foreground">empty</span>;
   if (cell.class === "secret") {

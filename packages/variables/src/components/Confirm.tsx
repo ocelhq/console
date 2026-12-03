@@ -1,6 +1,8 @@
+"use no memo";
+
+import { useStore } from "../context";
 import { names, plural } from "../model";
 import { useValue } from "../signals";
-import { cancelRemoval, confirmRemoval, removing, saving } from "../store";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -13,6 +15,7 @@ import {
 } from "./ui/alert-dialog";
 
 export function Confirm() {
+  const { cancelRemoval, confirmRemoval, removing, saving } = useStore();
   const asked = useValue(removing);
   const busy = useValue(saving);
   return (

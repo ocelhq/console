@@ -277,6 +277,14 @@ describe("catalogueOf", () => {
     ]);
   });
 
+  it("never reveals a value whose class no deploy has reported, since it may be a secret", () => {
+    const catalogue = catalogueOf(
+      stateOf([row("U", [cell({ set: true, version: 1 })], { unclassified: true })]),
+      [],
+    );
+    expect(variantsOf(catalogue).map((v) => revealable(v))).toEqual([false]);
+  });
+
   it("treats a reference as set", () => {
     const catalogue = catalogueOf(
       stateOf([row("A", [cell({ reference: { slug: "other", folder: "", key: "A" } })])]),
@@ -319,34 +327,43 @@ describe("listingOf", () => {
       ),
       row("C", [cell({ state: "required" }), cell({ folder: "/web" })]),
       row("S", [cell({ set: true, version: 1 })], { class: "secret" }),
+      row(
+        "D",
+        [
+          cell({ state: "forbidden" }),
+          cell({ folder: "/web" }),
+          cell({ folder: "/api", state: "forbidden" }),
+        ],
+        { scope: ["/web"] },
+      ),
     ],
     ["qa", "staging"],
     ["", "/web", "/api"],
   );
   const catalogue = catalogueOf(current, []);
 
-  it("lists root keys first, keeping a scoped key as a pointer, then one group per folder", () => {
+  it("lists the keys every app reads at the root, and a scoped key only in its folders", () => {
     const listing = listingOf(current, catalogue, none, lens());
     expect(listing.flat).toBe(false);
     expect(
       listing.keys.map((line) => [line.row.key, line.variant.state, line.inherits, line.overrides]),
     ).toEqual([
       ["A", "optional", null, ["qa"]],
-      ["B", "forbidden", null, []],
       ["C", "required", null, []],
       ["S", "optional", null, []],
     ]);
     expect(listing.groups.map((group) => [group.folder, group.keys, group.unfilled])).toEqual([
-      ["/web", 1, 1],
+      ["/web", 2, 1],
       ["/api", 1, 0],
     ]);
   });
 
-  it("lists in a group only the keys with a cell of their own there, never the ones that merely inherit", () => {
+  it("lists in a group its scoped keys, set or not, and the keys with a cell of their own there, never the ones that merely inherit", () => {
     const listing = listingOf(current, catalogue, none, lens());
     expect(
       listing.groups.map((group) => group.lines.map((line) => coordinateKey(line.variant.at))),
-    ).toEqual([["B /web "], ["A /api "]]);
+    ).toEqual([["B /web ", "D /web "], ["A /api "]]);
+    expect(listing.groups[0]?.lines[1]?.variant.extra).toBe(false);
   });
 
   it("lists an asked-for cell in its group as an extra that inherits the root", () => {
@@ -357,8 +374,9 @@ describe("listingOf", () => {
     ).toEqual([
       ["A", "root", true],
       ["B", null, false],
+      ["D", null, false],
     ]);
-    expect(listing.groups[0]?.keys).toBe(2);
+    expect(listing.groups[0]?.keys).toBe(3);
   });
 
   it("shows an environment's overrides, or what falls through to the base", () => {
@@ -372,7 +390,6 @@ describe("listingOf", () => {
       ]),
     ).toEqual([
       ["A", "qa", null, true],
-      ["B", "", null, false],
       ["C", "qa", "base", false],
       ["S", "qa", "base", false],
     ]);
