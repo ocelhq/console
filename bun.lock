@@ -291,6 +291,9 @@
       },
     },
   },
+  "patchedDependencies": {
+    "ocel@0.0.4": "patches/ocel@0.0.4.patch",
+  },
   "catalog": {
     "@better-auth/drizzle-adapter": "1.7.7",
     "better-auth": "1.7.7",
