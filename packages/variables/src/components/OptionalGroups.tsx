@@ -1,11 +1,12 @@
+"use no memo";
+
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
-import { CaretDownIcon, CheckIcon, MinusIcon } from "@phosphor-icons/react";
+import { CheckIcon, MinusIcon } from "@phosphor-icons/react";
+import { useStore } from "../context";
 import { cn } from "../lib/classnames";
 import { role } from "../lib/type";
 import { folderName, names, type OptionalGroup, plural } from "../model";
 import { useValue } from "../signals";
-import { ability, optionalGroups, state, switchVariableGroup } from "../store";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "./ui/dropdown-menu";
 
 const label = cn(role.label, "text-muted-foreground");
 const note = cn(role.meta, "text-muted-foreground");
@@ -23,7 +24,7 @@ function status(group: OptionalGroup): { text: string; warn: boolean } {
   return { text: "complete", warn: false };
 }
 
-function Box({ on }: { on: OptionalGroup["on"] }) {
+export function Box({ on }: { on: OptionalGroup["on"] }) {
   return (
     <span
       aria-hidden
@@ -41,6 +42,7 @@ function Box({ on }: { on: OptionalGroup["on"] }) {
 }
 
 function Item({ group, shut }: { group: OptionalGroup; shut: boolean }) {
+  const { switchVariableGroup } = useStore();
   const said = status(group);
   return (
     <MenuPrimitive.CheckboxItem
@@ -88,56 +90,34 @@ function Item({ group, shut }: { group: OptionalGroup; shut: boolean }) {
   );
 }
 
-export function OptionalGroups() {
+export function OptionalGroupList({ title }: { title?: string }) {
+  const { ability, optionalGroups, state } = useStore();
   const groups = useValue(optionalGroups);
   const current = useValue(state);
   const can = useValue(ability);
   if (groups.length === 0) return null;
   const unknown = current?.values === "unknown";
   const shut = unknown || !can.write;
-  const on = groups.filter((group) => group.on !== "off").length;
-  const toFill = groups.reduce((sum, group) => sum + (group.on === "off" ? 0 : group.missing), 0);
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        data-action="optional-groups"
-        aria-label={`optional groups, ${on} of ${groups.length} on`}
-        className={cn(
-          role.path,
-          "flex h-8 w-fit items-center gap-2 rounded-none border border-input bg-transparent px-2.5 whitespace-nowrap transition-colors outline-none hover:bg-muted focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50 data-popup-open:bg-muted",
-        )}
-      >
-        <span className={cn(label, "shrink-0")}>optional groups</span>
-        <span className="tabular-nums">
-          {on === 0 ? "none on" : `${on} of ${groups.length} on`}
+    <MenuPrimitive.Group>
+      <MenuPrimitive.GroupLabel className="flex flex-col gap-1 px-3 pt-2 pb-1.5">
+        <span className={label}>{title ?? "Optional groups"}</span>
+        <span className={cn(note, "normal-case")}>
+          {unknown
+            ? "the console cannot read these values"
+            : !can.write
+              ? "your role cannot change these values"
+              : "Switch a group on to fill its keys; switching one off removes its values when you save."}
         </span>
-        {toFill > 0 && (
-          <span
-            data-slot="optional-groups-to-fill"
-            className={cn(role.meta, "text-warn tabular-nums")}
-          >
-            {toFill} to fill
-          </span>
-        )}
-        <CaretDownIcon aria-hidden className="size-3.5 text-muted-foreground" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-96 py-1">
-        <MenuPrimitive.Group>
-          <MenuPrimitive.GroupLabel className="flex flex-col gap-1 px-3 pt-2 pb-1.5">
-            <span className={label}>Optional groups</span>
-            <span className={cn(note, "normal-case")}>
-              {unknown
-                ? "the console cannot read these values"
-                : !can.write
-                  ? "your role cannot change these values"
-                  : "Switch a group on to fill its keys; switching one off removes its values when you save."}
-            </span>
-          </MenuPrimitive.GroupLabel>
-          {groups.map((group) => (
-            <Item group={group} shut={shut} key={group.group.key} />
-          ))}
-        </MenuPrimitive.Group>
-      </DropdownMenuContent>
-    </DropdownMenu>
+      </MenuPrimitive.GroupLabel>
+      {groups.map((group) => (
+        <Item group={group} shut={shut} key={group.group.key} />
+      ))}
+    </MenuPrimitive.Group>
   );
+}
+
+export function useOptionalGroupCount(): number {
+  const { optionalGroups } = useStore();
+  return useValue(optionalGroups).length;
 }

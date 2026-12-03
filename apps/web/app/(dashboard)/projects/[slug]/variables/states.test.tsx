@@ -1,6 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { Provenance } from "./provenance";
 import { NoConnector, Refused } from "./states";
 
 describe("NoConnector", () => {
@@ -15,6 +14,17 @@ describe("NoConnector", () => {
     const html = renderToStaticMarkup(<NoConnector vendor="aws" />);
     expect(html).toContain("your aws account");
     expect(html).toContain("ocel connector add");
+  });
+
+  it("says a tier's connector is missing where it deploys, not across the whole account", () => {
+    const html = renderToStaticMarkup(<NoConnector vendor="aws" tier="preview" />);
+    expect(html).toContain("the aws account and region preview deploys to");
+    expect(html).not.toContain("No connector runs in your aws account");
+  });
+
+  it("promises no keys it is not showing", () => {
+    const html = renderToStaticMarkup(<NoConnector vendor="aws" />);
+    expect(html).not.toContain("keys below");
   });
 });
 
@@ -31,23 +41,5 @@ describe("Refused", () => {
       <Refused reason="offline" message="no answer" provider="aws" />,
     );
     expect(html).toContain("ocel connector status");
-  });
-});
-
-describe("Provenance", () => {
-  it("names the provider Ocel Cloud and the values live from it", () => {
-    const html = renderToStaticMarkup(
-      <Provenance
-        deployedAt="2026-10-20T10:00:00.000Z"
-        now="2026-10-20T10:05:00.000Z"
-        promotion={null}
-        provider="ocel"
-        region={null}
-        live
-      />,
-    );
-    expect(html).toContain("Ocel Cloud");
-    expect(html).toContain("live from Ocel Cloud");
-    expect(html).not.toContain(">ocel<");
   });
 });

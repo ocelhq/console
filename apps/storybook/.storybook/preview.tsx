@@ -1,5 +1,6 @@
 import type { Preview } from "@storybook/react-vite";
 import { useEffect } from "react";
+import { Toaster } from "sonner";
 import "./storybook.css";
 
 const preview: Preview = {
@@ -31,7 +32,12 @@ const preview: Preview = {
         root.classList.toggle("dark", dark);
         root.style.colorScheme = dark ? "dark" : "light";
       }, [dark]);
-      return <Story />;
+      return (
+        <>
+          <Story />
+          <Toaster theme={dark ? "dark" : "light"} position="bottom-right" />
+        </>
+      );
     },
   ],
 };

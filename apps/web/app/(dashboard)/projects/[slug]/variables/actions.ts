@@ -2,14 +2,16 @@
 
 import { type Refusal, statusOf, ValueError, variables } from "@console/connectors";
 import { db } from "@console/db";
-import { project, type Tier } from "@console/db/schema";
+import { type DeploymentTopology, project, type Tier } from "@console/db/schema";
 import type { Coordinate, OtherValue, State, Version } from "@ocelhq/variables-ui";
 import { and, eq } from "drizzle-orm";
 import { requireOrganization } from "@/lib/access";
-import { barred, endpointFor, type Reach } from "@/lib/connectors";
+import { endpointFor, type Reach } from "@/lib/connectors";
+import { liveApps } from "@/lib/deployments";
 import { latestTopology, namedEnvironments } from "@/lib/project-variables";
+import { unreleasedOf } from "@/lib/released";
 import { otherTier, tierOf } from "@/lib/tier";
-import { stateOf } from "@/lib/variables";
+import { classesOf, stateOf } from "@/lib/variables";
 
 export type Answer<T> = { ok: true; result: T } | { ok: false; status: number; message: string };
 
@@ -86,10 +88,10 @@ export async function readState(projectId: string, env: string): Promise<Answer<
     const environments = await namedEnvironments(found.id);
     const reach = await endpointFor(session, latest.row.target);
     if (reach === null) {
-      return {
-        ok: true,
-        result: stateOf(found.slug, tier, latest.row.topology, [], environments, barred, "unknown"),
-      };
+      return failed(
+        409,
+        "no connector the console can reach runs in the account that stores these values",
+      );
     }
     const answer = await variables.list(reach.endpoint, tier, found.slug);
     if (!answer.done) {
@@ -110,6 +112,7 @@ export async function readState(projectId: string, env: string): Promise<Answer<
         reach.ability,
         "live",
         described.result,
+        unreleasedOf(await liveApps(found.id, tier), answer.result),
       ),
     };
   });
@@ -222,6 +225,8 @@ export async function listVersions(
   });
 }
 
+const emptyTopology: DeploymentTopology = { apps: [], resources: [], usages: [] };
+
 export async function otherValues(
   projectId: string,
   env: string,
@@ -235,7 +240,13 @@ export async function otherValues(
     if (!listed.done) {
       return refused(reach, "list", listed.refusal);
     }
-    const readable = listed.result.filter((value) => value.reference === undefined);
+    const declared = await latestTopology(projectId, other);
+    const classOfKey = classesOf(
+      declared.error || declared.row === null ? emptyTopology : declared.row.topology,
+    );
+    const readable = listed.result.filter(
+      (value) => value.reference === undefined && classOfKey(value.key) !== "secret",
+    );
     const shown = await variables.reveal(reach.endpoint, other, slug, readable);
     const revealed = new Map(
       shown.done
@@ -254,7 +265,7 @@ export async function otherValues(
           folder: value.folder,
           environment: value.environment,
           version: value.version,
-          class: "plain" as const,
+          class: classOfKey(value.key),
           ...(value.reference && { reference: value.reference }),
           ...(revealed.has(`${value.key} ${value.folder} ${value.environment}`) && {
             value: revealed.get(`${value.key} ${value.folder} ${value.environment}`),

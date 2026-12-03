@@ -46,7 +46,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
         organizations={organizations}
         activeOrganizationId={session.activeOrganizationId}
       />
-      <SidebarInset>
+      <SidebarInset className="min-w-0">
         <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border px-5 md:px-8">
           <HeaderSidebarTrigger />
           <ProjectSwitcher projects={projects} />

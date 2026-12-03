@@ -116,7 +116,10 @@ export type DeploymentApp = {
   outcome: AppOutcome;
   error?: string;
   variables: DeploymentVariable[];
+  values?: ReleasedValue[];
 };
+
+export type ReleasedValue = { key: string; folder: string; environment: string; version: number };
 
 export type DeploymentGrant = { verb?: string; actions: string[] };
 

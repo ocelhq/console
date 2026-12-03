@@ -1,3 +1,4 @@
+export { type Board, type Column, type TierSource, useBoard } from "./board";
 export { BulkBar } from "./components/BulkBar";
 export { Chip, ChipButton, Note, SectionLabel } from "./components/Chip";
 export { Confirm } from "./components/Confirm";
@@ -11,11 +12,14 @@ export { Button } from "./components/ui/button";
 export { Checkbox } from "./components/ui/checkbox";
 export { Switch } from "./components/ui/switch";
 export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./components/ui/tooltip";
+export { Variables } from "./components/Variables";
+export { StoreProvider, useStore } from "./context";
 export { parseDotenv } from "./dotenv";
 export { cn } from "./lib/classnames";
 export { glyph, role } from "./lib/type";
 export * from "./model";
 export * from "./port";
 export { computed, signal, useValue } from "./signals";
+export { columnId, columnLabel } from "./spread";
 
 export * as store from "./store";

@@ -610,3 +610,31 @@ describe("saving under an env source ocel may update", () => {
     expect(store.removing.value).toBeNull();
   });
 });
+
+describe("copyValue", () => {
+  it("copies a value it has not revealed without revealing it", async () => {
+    const current = stateOf([row("API_URL", [cell({ set: true, version: 2 })])]);
+    reset(current);
+    record(current);
+    install({
+      ...(await import("./port")).port(),
+      reveal: async (cells) => ({
+        values: cells.map((at) => ({ ...at, value: "https://api.example" })),
+        errors: [],
+      }),
+    });
+    const written: string[] = [];
+    Object.defineProperty(globalThis, "navigator", {
+      value: { clipboard: { writeText: async (text: string) => void written.push(text) } },
+      configurable: true,
+    });
+
+    await store.copyValue({ key: "API_URL", folder: "", environment: "" });
+
+    expect(written).toEqual(["https://api.example"]);
+    expect(
+      store.baselines.value.has(coordinateKey({ key: "API_URL", folder: "", environment: "" })),
+    ).toBe(false);
+    expect(store.outcome.value).toEqual({ text: "Copied API_URL" });
+  });
+});

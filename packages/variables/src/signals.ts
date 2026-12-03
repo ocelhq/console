@@ -61,3 +61,8 @@ export function useValue<T>(source: Readable<T>): T {
   const read = () => source.value;
   return useSyncExternalStore(subscribe, read, read);
 }
+
+export function useSignals(): number {
+  const read = () => version;
+  return useSyncExternalStore(subscribe, read, read);
+}

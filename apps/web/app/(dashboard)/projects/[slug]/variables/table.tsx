@@ -1,59 +1,38 @@
 "use client";
 
-import {
-  BulkBar,
-  Confirm,
-  CopyPanel,
-  Drawer,
-  DropNotice,
-  install,
-  SaveBar,
-  type State,
-  store,
-  Table,
-  useValue,
-} from "@ocelhq/variables-ui";
-import { useEffect, useState } from "react";
-
+import { type State, type TierSource, Variables } from "@ocelhq/variables-ui";
+import { type ReactNode, useMemo, useState } from "react";
+import { selectionQuery } from "@/lib/variables-selection";
 import { consolePort } from "./port";
 
 export function VariablesTable({
   projectId,
-  environment,
-  initial,
-  readOnly,
+  sources,
+  selection,
 }: {
   projectId: string;
-  environment: string;
-  initial: State;
-  readOnly: boolean;
+  sources: { tier: string; state: State | null; blocked?: ReactNode; absent?: string }[];
+  selection: string[];
 }) {
-  const [ready, setReady] = useState(false);
-
-  useEffect(() => {
-    install(consolePort(projectId, environment));
-    store.state.value = initial;
-    setReady(true);
-  }, [projectId, environment, initial]);
-
-  const current = useValue(store.state);
-  if (!ready || !current) {
-    return null;
-  }
+  const ported = useMemo<TierSource[]>(
+    () => sources.map((source) => ({ ...source, port: consolePort(projectId, source.tier) })),
+    [projectId, sources],
+  );
+  const [chosen, setChosen] = useState(selection);
+  const all = useMemo(
+    () => sources.filter((source) => source.absent === undefined).map((source) => source.tier),
+    [sources],
+  );
 
   return (
-    <div
-      data-variables
-      data-read-only={readOnly || undefined}
-      className="flex flex-1 flex-col gap-4"
-    >
-      <DropNotice />
-      <Table />
-      {!readOnly && <BulkBar />}
-      {!readOnly && <SaveBar />}
-      <Drawer />
-      <CopyPanel />
-      <Confirm />
-    </div>
+    <Variables
+      sources={ported}
+      selection={chosen}
+      onSelection={(ids) => {
+        setChosen(ids);
+        const query = selectionQuery(ids, all).toString();
+        window.history.replaceState(null, "", query ? `?${query}` : window.location.pathname);
+      }}
+    />
   );
 }

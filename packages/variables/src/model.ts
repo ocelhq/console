@@ -17,11 +17,17 @@ export interface Reference {
   key: string;
 }
 
+export interface Awaiting {
+  app: string;
+  environment: string;
+}
+
 export interface Override {
   environment: string;
   version: number;
   orphaned?: boolean;
   reference?: Reference;
+  awaiting?: Awaiting[];
 }
 
 export interface MatrixCell {
@@ -33,12 +39,14 @@ export interface MatrixCell {
   reference?: Reference;
   problem?: string;
   envSource?: string;
+  awaiting?: Awaiting[];
 }
 
 export interface MatrixRow {
   key: string;
   description?: string;
   class: Class;
+  unclassified?: true;
   scope?: string[];
   group?: string;
   cells: MatrixCell[];
@@ -118,6 +126,7 @@ export interface Variant {
   kind: VariantKind;
   unknown: boolean;
   class: Class;
+  unclassified?: true;
   state: CellRequirement;
   set: boolean;
   version: number;
@@ -130,6 +139,7 @@ export interface Variant {
   owner?: Owner;
   writesToEnvSource: boolean;
   awaitingApproval?: true;
+  awaiting?: Awaiting[];
 }
 
 export function coordinateKey(at: Coordinate): string {
@@ -215,11 +225,13 @@ export function variantOf(
   const set = environment === "" ? cell.set || reference !== undefined : override !== undefined;
   const at = { key: row.key, folder: cell.folder, environment };
   const owner = ownerOf(envSource, at);
+  const awaiting = environment === "" ? cell.awaiting : override?.awaiting;
   return {
     at,
     kind: environment !== "" ? "environment" : cell.folder === "" ? "root" : "folder",
     unknown,
     class: row.class,
+    ...(row.unclassified && { unclassified: true as const }),
     state: cell.state,
     set,
     version: environment === "" ? cell.version : (override?.version ?? 0),
@@ -236,7 +248,51 @@ export function variantOf(
     ...(environment === "" && cell.envSource && { envSource: cell.envSource }),
     ...(owner && { owner }),
     writesToEnvSource: owner !== undefined && (set ? owner.canUpdate : owner.canCreate),
+    ...(awaiting && awaiting.length > 0 && { awaiting }),
   };
+}
+
+export interface AwaitingDeploy {
+  changes: number;
+  places: Awaiting[];
+}
+
+export function awaitingDeployOf(current: State): AwaitingDeploy {
+  let changes = 0;
+  const places = new Map<string, Awaiting>();
+  const count = (awaiting: Awaiting[] | undefined) => {
+    if (!awaiting || awaiting.length === 0) return;
+    changes += 1;
+    for (const place of awaiting) places.set(`${place.environment} ${place.app}`, place);
+  };
+  for (const row of current.matrix.rows) {
+    for (const cell of row.cells) {
+      count(cell.awaiting);
+      for (const override of cell.overrides ?? []) count(override.awaiting);
+    }
+  }
+  const sorted = [...places.values()].sort(
+    (a, b) => a.environment.localeCompare(b.environment) || a.app.localeCompare(b.app),
+  );
+  return { changes, places: sorted };
+}
+
+export function awaitingLine(tier: string, awaiting: readonly Awaiting[]): string {
+  const where = new Map<string, string[]>();
+  for (const place of awaiting) {
+    where.set(place.environment, [...(where.get(place.environment) ?? []), place.app]);
+  }
+  return [...where]
+    .map(
+      ([environment, apps]) => `${apps.join(", ")} in ${environment === "" ? tier : environment}`,
+    )
+    .join("; ");
+}
+
+export function redeployCommand(tier: string, environment: string): string {
+  return tier === "preview" && environment !== ""
+    ? `ocel preview up ${environment}`
+    : "ocel deploy";
 }
 
 export function provenanceOf(variant: Variant): string {
@@ -301,7 +357,8 @@ export function catalogueOf(
     const asked = extras.filter((at) => at.key === row.key);
     const cells = cellOf(row, "") ? row.cells : [forbiddenRoot, ...row.cells];
     for (const cell of cells) {
-      const real = cell.folder === "" || materialised(cell);
+      const real =
+        cell.folder === "" || materialised(cell) || (row.scope ?? []).includes(cell.folder);
       const wanted = asked.some((at) => at.folder === cell.folder && at.environment === "");
       if (real || wanted) put(variantOf(row, cell, "", !real, off, unknown, envSource));
       for (const override of cell.overrides ?? []) {
@@ -763,10 +820,9 @@ export function listingOf(
       continue;
     }
     const root = cellOf(row, "") ?? forbiddenRoot;
-    const reach = listed(root) ? [""] : (row.scope ?? []);
-    if (reach.length > 0 && reach.every((folder) => shut(row, folder))) continue;
+    if (!listed(root) || shut(row, "")) continue;
     const into = row.group === envSourceGroup ? credentials : keys;
-    into.push(lineOf(catalogue, missing, row, root, listed(root) ? lens.environment : ""));
+    into.push(lineOf(catalogue, missing, row, root, lens.environment));
   }
   const groups: Group[] = [];
   if (!flat) {
@@ -830,7 +886,7 @@ export function sizeLine(bytes: number): string {
 }
 
 export function revealable(variant: Variant): boolean {
-  return variant.set && variant.class !== "secret";
+  return variant.set && variant.class !== "secret" && variant.unclassified !== true;
 }
 
 export function editable(variant: Variant): boolean {

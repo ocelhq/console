@@ -1,9 +1,11 @@
+"use no memo";
+
 import { XIcon } from "@phosphor-icons/react";
+import { useStore } from "../context";
 import { cn } from "../lib/classnames";
 import { role } from "../lib/type";
 import { folderName, names, plural } from "../model";
 import { useValue } from "../signals";
-import { dismissDrop, dropped } from "../store";
 import { Note } from "./Chip";
 import { Button } from "./ui/button";
 
@@ -12,6 +14,7 @@ function Code({ children }: { children: React.ReactNode }) {
 }
 
 export function DropNotice() {
+  const { dismissDrop, dropped } = useStore();
   const drop = useValue(dropped);
   if (!drop) return null;
   const where = folderName(drop.folder);

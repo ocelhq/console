@@ -115,7 +115,8 @@ export function AppNode({ id, data, selected }: NodeProps<Node<AppNodeData, "app
           </span>
         )}
         <span className={`pointer-events-none relative ${labelType}`}>
-          {count(app.variables.length, "variable")} · {count(reads, "read")}
+          {count(new Set(app.variables.map((variable) => variable.key)).size, "variable")} ·{" "}
+          {count(reads, "read")}
         </span>
       </div>
       <Handle

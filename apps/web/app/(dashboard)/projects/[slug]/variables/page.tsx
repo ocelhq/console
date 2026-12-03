@@ -1,28 +1,94 @@
-import { type Stored, variables } from "@console/connectors";
+import { variables } from "@console/connectors";
 import { db } from "@console/db";
-import { project } from "@console/db/schema";
+import { project, type Tier } from "@console/db/schema";
+import type { State } from "@ocelhq/variables-ui";
 import { and, eq } from "drizzle-orm";
 import { notFound } from "next/navigation";
+import type { ReactNode } from "react";
 import { requireOrganization } from "@/lib/access";
-import { barred, endpointFor } from "@/lib/connectors";
+import { endpointFor } from "@/lib/connectors";
+import { liveApps } from "@/lib/deployments";
 import { latestTopology, namedEnvironments } from "@/lib/project-variables";
-import { tierOf } from "@/lib/tier";
+import { unreleasedOf } from "@/lib/released";
+import { tiers } from "@/lib/tier";
 import { stateOf } from "@/lib/variables";
+import { selectionOf } from "@/lib/variables-selection";
 import { PageShell } from "../../../page-shell";
-import { Provenance } from "./provenance";
 import { LoadError, NeverDeployed, NoConnector, Refused } from "./states";
 import { VariablesTable } from "./table";
+
+type Session = Awaited<ReturnType<typeof requireOrganization>>;
+
+type Loaded =
+  | { kind: "error" }
+  | { kind: "never"; tier: Tier }
+  | { kind: "loaded"; tier: Tier; state: State | null; blocked?: ReactNode };
+
+async function tierSource(
+  session: Session,
+  found: { id: string; slug: string },
+  tier: Tier,
+  environments: string[],
+): Promise<Loaded> {
+  const latest = await latestTopology(found.id, tier);
+  if (latest.error) return { kind: "error" };
+  if (latest.row === null) return { kind: "never", tier };
+  const vendor = latest.row.providerName;
+  const reach = await endpointFor(session, latest.row.target);
+  if (reach === null) {
+    return {
+      kind: "loaded",
+      tier,
+      state: null,
+      blocked: <NoConnector vendor={vendor} tier={tier} />,
+    };
+  }
+  const answer = await variables.list(reach.endpoint, tier, found.slug);
+  if (!answer.done) {
+    const { reason, message } = answer.refusal;
+    return {
+      kind: "loaded",
+      tier,
+      state: null,
+      blocked: <Refused reason={reason} message={message} provider={vendor} tier={tier} />,
+    };
+  }
+  const described = await variables.describeEnvSource(reach.endpoint, tier, found.slug);
+  if (!described.done) {
+    const { reason, message } = described.refusal;
+    return {
+      kind: "loaded",
+      tier,
+      state: null,
+      blocked: <Refused reason={reason} message={message} provider={vendor} tier={tier} />,
+    };
+  }
+  return {
+    kind: "loaded",
+    tier,
+    state: stateOf(
+      found.slug,
+      tier,
+      latest.row.topology,
+      answer.result,
+      tier === "preview" ? environments : [],
+      reach.ability,
+      "live",
+      described.result,
+      unreleasedOf(await liveApps(found.id, tier), answer.result),
+    ),
+  };
+}
 
 export default async function VariablesPage({
   params,
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ env?: string }>;
+  searchParams: Promise<{ env?: string; in?: string }>;
 }) {
   const { slug } = await params;
-  const { env } = await searchParams;
-  const tier = tierOf(env);
+  const { env, in: within } = await searchParams;
 
   const session = await requireOrganization();
   const [found] = await db
@@ -33,67 +99,48 @@ export default async function VariablesPage({
     notFound();
   }
 
-  const latest = await latestTopology(found.id, tier);
-  if (latest.error) {
+  const environments = await namedEnvironments(found.id);
+  const loaded = await Promise.all(
+    tiers.map((tier) => tierSource(session, found, tier, environments)),
+  );
+  if (loaded.some((one) => one.kind === "error")) {
     return (
       <PageShell title="Variables">
         <LoadError />
       </PageShell>
     );
   }
-  if (latest.row === null) {
+  const sources = loaded.filter((one) => one.kind === "loaded");
+  const never = loaded.filter((one) => one.kind === "never");
+  if (sources.length === 0) {
     return (
       <PageShell title="Variables">
         <NeverDeployed />
       </PageShell>
     );
   }
-
-  const environments = await namedEnvironments(found.id);
-  const reach = await endpointFor(session, latest.row.target);
-
-  let stored: readonly Stored[] = [];
-  let refusal = null;
-  if (reach !== null) {
-    const answer = await variables.list(reach.endpoint, tier, found.slug);
-    if (answer.done) {
-      stored = answer.result;
-    } else {
-      refusal = answer.refusal;
-    }
+  if (sources.every((source) => source.state === null)) {
+    return (
+      <PageShell title="Variables">
+        <div className="flex flex-col divide-y divide-border border border-border">
+          {sources.map((source) => (
+            <div key={source.tier}>{source.blocked}</div>
+          ))}
+        </div>
+      </PageShell>
+    );
   }
-
-  const readOnly = reach === null || refusal !== null;
-  const state = stateOf(
-    found.slug,
-    tier,
-    latest.row.topology,
-    stored,
-    environments,
-    reach?.ability ?? barred,
-    readOnly ? "unknown" : "live",
-  );
-  const now = new Date().toISOString();
 
   return (
     <PageShell title="Variables">
-      <Provenance
-        deployedAt={latest.row.deployedAt.toISOString()}
-        now={now}
-        promotion={latest.row.promotionId}
-        provider={latest.row.providerName}
-        region={latest.row.providerRegion}
-        live={reach !== null && refusal === null}
+      <VariablesTable
+        projectId={found.id}
+        sources={[
+          ...sources.map(({ tier, state, blocked }) => ({ tier, state, blocked })),
+          ...never.map(({ tier }) => ({ tier, state: null, absent: "never deployed" })),
+        ].sort((a, b) => tiers.indexOf(a.tier) - tiers.indexOf(b.tier))}
+        selection={selectionOf(env, within)}
       />
-      {reach === null && <NoConnector vendor={latest.row.providerName} />}
-      {refusal !== null && (
-        <Refused
-          reason={refusal.reason}
-          message={refusal.message}
-          provider={latest.row.providerName}
-        />
-      )}
-      <VariablesTable projectId={found.id} environment={tier} initial={state} readOnly={readOnly} />
     </PageShell>
   );
 }

@@ -61,7 +61,9 @@ terminal, and trusting that what they see is exactly what the CLI last reported.
   with their live urls and variable names, the resources and bindings, and the
   app-to-resource usages that form the graph.
 - Environments are production and preview. The console shows one environment at a
-  time, selected in the header; the selection is a query parameter today.
+  time, selected in the header; the selection is a query parameter today. The variables
+  page is the exception: it shows the two tiers and preview's named environments side by
+  side as columns, picked in its own toolbar.
 - Data on the console is "as at last deploy", never live.
 - Runs locally on port 3000 against a Postgres from `docker-compose.yml`; the CLI reaches
   it through `OCEL_CONSOLE_URL`.

@@ -1,3 +1,5 @@
+"use no memo";
+
 import type { ComponentProps } from "react";
 import { cn } from "../lib/classnames";
 import { role } from "../lib/type";

@@ -166,12 +166,18 @@ function appsOf(deployment: Deployment): DeploymentApp[] {
       (variable.folders.length === 0 ? [""] : variable.folders).map((folder) => ({
         key: variable.key,
         class: named(variableClasses, variable.class, "variable class"),
-        folder,
+        folder: present(folder),
         description: present(variable.description),
         group: present(variable.group),
         required: variable.required,
       })),
     ),
+    values: app.values.map((value) => ({
+      key: value.key,
+      folder: value.folder,
+      environment: value.environment,
+      version: Number(value.version),
+    })),
   }));
 }
 

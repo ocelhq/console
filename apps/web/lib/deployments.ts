@@ -2,12 +2,14 @@ import { db } from "@console/db";
 import {
   type Deployment,
   type DeploymentOutcome,
+  type DeploymentTopology,
   deployment,
   deploymentAt,
   environmentEvent,
   type Tier,
 } from "@console/db/schema";
 import { and, desc, eq, inArray, isNotNull, lt, or } from "drizzle-orm";
+import { inheritReleases, type LiveApp } from "./released";
 
 export type Ended<T> = T & { outcome: DeploymentOutcome; deployedAt: Date };
 
@@ -274,4 +276,59 @@ async function latestProductionDeployments(projectIds: string[]) {
       )
       .orderBy(deployment.projectId, desc(deployment.deployedAt)),
   );
+}
+
+const RELEASE_LOOKBACK = 200;
+
+export async function liveApps(projectId: string, tier: Tier): Promise<LiveApp[]> {
+  const active = [...(await activeDeployments([projectId])).values()].filter(
+    (row) => row.tier === tier,
+  );
+  if (active.length === 0) {
+    return [];
+  }
+  const live = await db
+    .select({
+      kind: deployment.kind,
+      environmentIdentity: deployment.environmentIdentity,
+      topology: deployment.topology,
+    })
+    .from(deployment)
+    .where(
+      inArray(
+        deployment.id,
+        active.map((row) => row.id),
+      ),
+    );
+  const origins = live.some((row) => row.kind === "rollback")
+    ? await releaseOrigins(projectId, tier)
+    : [];
+  return live.flatMap((row) =>
+    (row.kind === "rollback" ? inheritReleases(row.topology, origins) : row.topology).apps.map(
+      (app) => ({
+        name: app.name,
+        folder: app.folder ?? "",
+        environment: row.environmentIdentity,
+        variables: app.variables,
+        values: app.values,
+      }),
+    ),
+  );
+}
+
+export async function releaseOrigins(projectId: string, tier: Tier): Promise<DeploymentTopology[]> {
+  const rows = await db
+    .select({ topology: deployment.topology })
+    .from(deployment)
+    .where(
+      and(
+        eq(deployment.projectId, projectId),
+        eq(deployment.tier, tier),
+        eq(deployment.outcome, "succeeded"),
+        inArray(deployment.kind, ["deploy", "preview-up"]),
+      ),
+    )
+    .orderBy(desc(deployment.deployedAt))
+    .limit(RELEASE_LOOKBACK);
+  return rows.map((row) => row.topology);
 }

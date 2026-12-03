@@ -100,7 +100,7 @@ describe("a deployment reported over Connect", () => {
       }
       expect(latest.row.topology.apps[0]?.variables).toEqual([
         { key: "DATABASE_URL", class: "secret", folder: "/web", required: true },
-        { key: "PUBLIC_URL", class: "plain", folder: "", required: false },
+        { key: "PUBLIC_URL", class: "plain", required: false },
       ]);
       await db
         .update(endpoint)

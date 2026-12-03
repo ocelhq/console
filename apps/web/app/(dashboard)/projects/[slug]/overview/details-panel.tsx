@@ -96,7 +96,10 @@ function AppDetails({ app, topology }: { app: DeploymentApp; topology: Deploymen
             </thead>
             <tbody>
               {app.variables.map((variable) => (
-                <tr key={variable.key} className="border-t border-border align-baseline">
+                <tr
+                  key={`${variable.key} ${variable.folder ?? ""}`}
+                  className="border-t border-border align-baseline"
+                >
                   <td className="w-full min-w-0 break-all py-1.5 pr-3 font-mono">{variable.key}</td>
                   <td className="w-px whitespace-nowrap py-1.5">
                     <span

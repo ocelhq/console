@@ -1,12 +1,15 @@
+"use no memo";
+
 import type { ReactNode } from "react";
+import { useStore } from "../context";
 import { cn } from "../lib/classnames";
 import { role } from "../lib/type";
 import { plural } from "../model";
 import { useValue } from "../signals";
-import { discard, outcome, save, saving, pending as unsaved } from "../store";
 import { Button } from "./ui/button";
 
 export function SaveBar({ actions, note }: { actions?: ReactNode; note?: string | null }) {
+  const { discard, outcome, save, saving, pending: unsaved } = useStore();
   const pending = useValue(unsaved);
   const busy = useValue(saving);
   const said = useValue(outcome);

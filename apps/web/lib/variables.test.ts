@@ -1,7 +1,7 @@
 import type { Stored } from "@console/connectors";
 import type { DeploymentTopology } from "@console/db/schema";
 import { describe, expect, it } from "vitest";
-import { matrixOf, stateOf } from "./variables";
+import { classesOf, matrixOf, stateOf } from "./variables";
 
 const app = (
   name: string,
@@ -196,5 +196,95 @@ describe("an env source", () => {
         infisical,
       ),
     ).toMatchObject({ envSource: infisical });
+  });
+});
+
+describe("a value saved since the live release", () => {
+  const topologyOf = topology([app("api", undefined, [{ key: "API", class: "plain" }])]);
+
+  it("marks the cell an app has not yet been deployed with", () => {
+    const state = stateOf(
+      "shop",
+      "production",
+      topologyOf,
+      [stored("API")],
+      [],
+      { write: true, reveal: true },
+      "live",
+      undefined,
+      [{ app: "api", environment: "", key: "API", folder: "", at: "" }],
+    );
+    expect(cellAt(state.matrix, "API", "")?.awaiting).toEqual([{ app: "api", environment: "" }]);
+  });
+
+  it("marks an environment's own override rather than the value it overrides", () => {
+    const state = stateOf(
+      "shop",
+      "preview",
+      topologyOf,
+      [stored("API"), stored("API", "", "pr-7")],
+      ["pr-7"],
+      { write: true, reveal: true },
+      "live",
+      undefined,
+      [{ app: "api", environment: "pr-7", key: "API", folder: "", at: "pr-7" }],
+    );
+    const cell = cellAt(state.matrix, "API", "");
+    expect(cell?.awaiting).toBeUndefined();
+    expect(cell?.overrides?.[0]?.awaiting).toEqual([{ app: "api", environment: "pr-7" }]);
+  });
+
+  it("marks nothing when the console cannot read the values", () => {
+    const state = stateOf(
+      "shop",
+      "production",
+      topologyOf,
+      [],
+      [],
+      { write: false, reveal: false },
+      "unknown",
+      undefined,
+      [{ app: "api", environment: "", key: "API", folder: "", at: "" }],
+    );
+    expect(cellAt(state.matrix, "API", "")?.awaiting).toBeUndefined();
+  });
+});
+
+describe("a key no deploy has declared", () => {
+  it("says its class is not reported rather than calling it plain", () => {
+    const matrix = matrixOf(topology([]), [stored("ORPHAN_KEY")], []);
+    const row = matrix.rows.find((candidate) => candidate.key === "ORPHAN_KEY");
+    expect(row?.unclassified).toBe(true);
+  });
+
+  it("leaves a declared key's class as declared", () => {
+    const matrix = matrixOf(
+      topology([app("api", undefined, [{ key: "API", class: "secret" }])]),
+      [stored("API")],
+      [],
+    );
+    const row = matrix.rows.find((candidate) => candidate.key === "API");
+    expect(row?.class).toBe("secret");
+    expect(row?.unclassified).toBeUndefined();
+  });
+});
+
+describe("classesOf", () => {
+  it("names each declared key's class and treats a key no deploy declared as secret", () => {
+    const classes = classesOf(
+      topology([
+        app("api", undefined, [
+          { key: "API", class: "plain" },
+          { key: "TOKEN", class: "secret" },
+          { key: "DSN", class: "sensitive" },
+        ]),
+      ]),
+    );
+    expect(["API", "TOKEN", "DSN", "ORPHAN"].map((key) => classes(key))).toEqual([
+      "plain",
+      "secret",
+      "sensitive",
+      "secret",
+    ]);
   });
 });

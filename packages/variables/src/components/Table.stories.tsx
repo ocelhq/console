@@ -48,10 +48,6 @@ export const Revealed: Story = {
   },
 };
 
-export const NamedEnvironment: Story = {
-  args: { setup: (live) => live.pickEnvironment("pr-12") },
-};
-
 export const Unfilled: Story = {
   args: {
     state: unfilled,
@@ -89,6 +85,28 @@ export const WithErrors: Story = {
 
 export const EnvSource: Story = {
   args: { state: envSourced },
+};
+
+export const ReferencedValue: Story = {
+  args: {
+    state: {
+      ...populated,
+      matrix: {
+        ...populated.matrix,
+        rows: populated.matrix.rows.map((row) =>
+          row.key === "LOG_LEVEL"
+            ? {
+                ...row,
+                cells: row.cells.map((cell) => ({
+                  ...cell,
+                  reference: { slug: "shared-config", folder: "", key: "LOG_LEVEL" },
+                })),
+              }
+            : row,
+        ),
+      },
+    },
+  },
 };
 
 export const OptionalGroupOn: Story = {
