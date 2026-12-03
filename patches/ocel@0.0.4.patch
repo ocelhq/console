@@ -1,0 +1,46 @@
+diff --git a/dist/declaration/callsite.js b/dist/declaration/callsite.js
+index 513c2eb5318dd70e26a3c02497b6064dd5fd71e3..b7471f6c63da7d7337b131402c90bde313bf3d0d 100644
+--- a/dist/declaration/callsite.js
++++ b/dist/declaration/callsite.js
+@@ -1,4 +1,5 @@
+-const frameRE = /\(?((?:\/|file:|[A-Za-z]:\\)[^()]+?):(\d+):\d+\)?$/;
++const frameRE = /^at (?:async )?(?:[^(]* \()?((?:\/|file:|[A-Za-z]:\\).+?):(\d+):\d+\)?$/;
++const unbundledRE = /[/\\]declaration[/\\]callsite\.[jt]s$/;
+ function parseFrame(frame) {
+     const at = frameRE.exec(frame.trim());
+     if (!at?.[1] || !at[2])
+@@ -14,7 +15,8 @@ function isUnder(file, dir) {
+ /**
+  * The file and line of the innermost frame outside this package and outside
+  * `node_modules` — the user code whose call reached the SDK. Undefined when the
+- * stack names no such frame.
++ * stack names no such frame, and in a bundle without source maps, where every line
++ * is the bundler's.
+  */
+ export function callSite() {
+     let ownRoot;
+@@ -23,6 +25,8 @@ export function callSite() {
+         if (!site)
+             continue;
+         if (ownRoot === undefined) {
++            if (!unbundledRE.test(site.file))
++                return undefined;
+             ownRoot = parentOf(parentOf(site.file));
+             continue;
+         }
+diff --git a/dist/worker/registry.js b/dist/worker/registry.js
+index 3e5ec8bb5f2e66cbbb58f825144deca550e3c833..d8d7ff4654aa799a8a07c98fbc1480e4f3c80e13 100644
+--- a/dist/worker/registry.js
++++ b/dist/worker/registry.js
+@@ -11,9 +11,9 @@ function formatRunKey(topic, consumer) {
+     return `${topic}\u0000${consumer}`;
+ }
+ function refuseRedeclared(declared, source, what) {
+-    if (!declared || declared.source === source || isDiscovering())
++    if (!declared?.source || !source || declared.source === source || isDiscovering())
+         return;
+-    throw new Error(`${what} is declared twice, and a ${what.split(" ")[0]} is declared once: at ${declared.source || "an unknown line"} and at ${source || "an unknown line"}`);
++    throw new Error(`${what} is declared twice, and a ${what.split(" ")[0]} is declared once: at ${declared.source} and at ${source}`);
+ }
+ export function registerRun(registration) {
+     const runs = ensureRegistry().runs;

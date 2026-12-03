@@ -36,5 +36,8 @@
       "react-dom": "19.2.8",
       "typescript": "5.9.3"
     }
+  },
+  "patchedDependencies": {
+    "ocel@0.0.4": "patches/ocel@0.0.4.patch"
   }
 }
