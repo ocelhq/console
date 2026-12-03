@@ -2,7 +2,7 @@ version: v2
 clean: true
 inputs:
   - git_repo: https://github.com/ocelhq/ocel.git
-    ref: d05bbeccf3fec8707f6643b6987152cc28125042
+    ref: 9f255e6ed2f32800f2f0cb78198ae86e61776414
     subdir: proto
     paths:
       - provider/contract
