@@ -140,9 +140,9 @@ describe("reachOf", () => {
     const owner = await reached(controlId, Role.OWNER);
 
     expect(owner.serves(VariableStoreService.method.listValues)).toBe(true);
-    expect(owner.serves(VariableStoreService.method.setValue)).toBe(false);
+    expect(owner.serves(VariableStoreService.method.setValues)).toBe(false);
     expect(owner.serves(RunnerService.method.getJob)).toBe(false);
-    await expect(owner.at.authorize(VariableStoreService.method.setValue)).rejects.toThrow(
+    await expect(owner.at.authorize(VariableStoreService.method.setValues)).rejects.toThrow(
       /allows/,
     );
   });

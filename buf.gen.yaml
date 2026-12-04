@@ -2,13 +2,14 @@ version: v2
 clean: true
 inputs:
   - git_repo: https://github.com/ocelhq/ocel.git
-    ref: 9f255e6ed2f32800f2f0cb78198ae86e61776414
+    ref: 571d087571e0c28275e3509c731967b4797fb985
     subdir: proto
     paths:
       - provider/contract
       - provider/variablestore
       - common/environment
       - common/bindings
+      - common/cost
       - common/scope
       - console/v1
       - endpoint/v1

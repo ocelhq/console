@@ -19,7 +19,7 @@ import {
 describe("requiredScope", () => {
   it("reads the scope each call declares", () => {
     expect(requiredScope(VariableStoreService.method.listValues)).toBe(Scope.VARIABLES_READ);
-    expect(requiredScope(VariableStoreService.method.setValue)).toBe(Scope.VARIABLES_WRITE);
+    expect(requiredScope(VariableStoreService.method.setValues)).toBe(Scope.VARIABLES_WRITE);
     expect(requiredScope(VariableStoreService.method.revealValues)).toBe(Scope.VARIABLES_REVEAL);
     expect(requiredScope(ProviderService.method.rollback)).toBe(Scope.APPS_WRITE);
     expect(requiredScope(RunnerService.method.startJob)).toBe(Scope.JOB);
@@ -88,7 +88,7 @@ describe("scopeForCall", () => {
       scopeForCall(Role.ADMIN, USER_SCOPES, VariableStoreService.method.revealValues),
     ).toBeUndefined();
     expect(
-      scopeForCall(Role.OWNER, [Scope.APPS_READ], VariableStoreService.method.setValue),
+      scopeForCall(Role.OWNER, [Scope.APPS_READ], VariableStoreService.method.setValues),
     ).toBeUndefined();
     expect(scopeForCall(Role.OWNER, USER_SCOPES, RunnerService.method.startJob)).toBeUndefined();
     expect(scopeForCall(Role.OWNER, USER_SCOPES, ConsoleService.method.describe)).toBeUndefined();

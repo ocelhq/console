@@ -4,7 +4,7 @@ import type { Ability } from "@ocelhq/variables-ui";
 
 export function abilityOf(reach: { serves(call: DescMethod): boolean }): Ability {
   return {
-    write: reach.serves(VariableStoreService.method.setValue),
+    write: reach.serves(VariableStoreService.method.setValues),
     reveal: reach.serves(VariableStoreService.method.revealValues),
   };
 }

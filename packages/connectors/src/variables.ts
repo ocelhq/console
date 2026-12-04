@@ -134,12 +134,17 @@ export function set(
   expectedVersion?: number,
 ): Promise<Outcome<void>> {
   return ask(async () => {
-    await clientsOf(endpoint).variableStore.setValue({
+    await clientsOf(endpoint).variableStore.setValues({
       tier: wireTierOf(tier),
-      coordinate: { slug, ...at },
-      value,
-      ...(expectedVersion !== undefined &&
-        expectedVersion > 0 && { expectedVersion: BigInt(expectedVersion) }),
+      slug,
+      values: [
+        {
+          coordinate: { slug, ...at },
+          value,
+          ...(expectedVersion !== undefined &&
+            expectedVersion > 0 && { expectedVersion: BigInt(expectedVersion) }),
+        },
+      ],
     });
   });
 }

@@ -1,5 +1,6 @@
 import { createRegistry } from "@bufbuild/protobuf";
 import { createValidator } from "@bufbuild/protovalidate";
+import { file_app_resources_v1_variables } from "@console/connectors/gen/app/resources/v1/variables_pb";
 import { file_common_environment_v1_environment } from "@console/connectors/gen/common/environment/v1/environment_pb";
 import { file_console_v1_console } from "@console/connectors/gen/console/v1/console_pb";
 import { file_console_v1_deployment } from "@console/connectors/gen/console/v1/deployment_pb";
@@ -11,6 +12,7 @@ import { file_runner_v1_runner } from "@console/connectors/gen/runner/v1/runner_
 
 export const validator = createValidator({
   registry: createRegistry(
+    file_app_resources_v1_variables,
     file_console_v1_deployment,
     file_console_v1_project,
     file_console_v1_endpoint,
