@@ -4,10 +4,11 @@ import { connectNodeAdapter } from "@connectrpc/connect-node";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   type SetEnvSourceValueRequest,
+  type SetValuesRequest,
   VariableStoreService,
 } from "./gen/provider/variablestore/v1/variablestore_pb";
 import type { Endpoint } from "./transport";
-import { describeEnvSource, list, setEnvSourceValue } from "./variables";
+import { describeEnvSource, list, set, setEnvSourceValue } from "./variables";
 
 let server: Server | undefined;
 
@@ -24,6 +25,40 @@ function serving(routes: (router: ConnectRouter) => void): Promise<Endpoint> {
     });
   });
 }
+
+describe("setting a value through the connector", () => {
+  it("writes the one value, expecting the version it replaces", async () => {
+    const seen: SetValuesRequest[] = [];
+    const connector = await serving((router) =>
+      router.service(VariableStoreService, {
+        setValues: (request) => {
+          seen.push(request);
+          return {};
+        },
+      }),
+    );
+    const at = { key: "API", folder: "/web", environment: "" };
+    expect(await set(connector, "production", "shop", at, "new", 3)).toMatchObject({ done: true });
+    expect(await set(connector, "production", "shop", at, "first", 0)).toMatchObject({
+      done: true,
+    });
+    expect(
+      seen.map(({ slug, values }) => [
+        slug,
+        values.map((write) => [
+          write.coordinate?.slug,
+          write.coordinate?.folder,
+          write.coordinate?.key,
+          write.value,
+          write.expectedVersion,
+        ]),
+      ]),
+    ).toEqual([
+      ["shop", [["shop", "/web", "API", "new", 3n]]],
+      ["shop", [["shop", "/web", "API", "first", undefined]]],
+    ]);
+  });
+});
 
 describe("an env source through the connector", () => {
   it("names the env source a stored value was copied from", async () => {

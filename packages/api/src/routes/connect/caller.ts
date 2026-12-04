@@ -18,7 +18,10 @@ import { isJobToken, type JobClaims, verifyJobToken } from "./job-token";
 export type Caller =
   | { kind: "session"; session: ActiveOrganizationSession }
   | { kind: "pipeline-token"; token: string }
-  | { kind: "job"; job: JobClaims };
+  | { kind: "job"; job: JobClaims }
+  | { kind: "anonymous" };
+
+export type AuthenticatedCaller = Exclude<Caller, { kind: "anonymous" }>;
 
 const callerKey = createContextKey<Caller | null>(null);
 
@@ -67,14 +70,24 @@ async function callerFor(
 
 export function callerInterceptor(options: {
   open: readonly DescMethod[];
+  optionalSession: readonly DescMethod[];
   pipelines: readonly DescMethod[];
   jobs: readonly DescMethod[];
 }): Interceptor {
   const unauthenticated = new Set(options.open);
+  const optionalSession = new Set(options.optionalSession);
   const pipelines = new Set(options.pipelines);
   const jobs = new Set(options.jobs);
   return (next) => async (request) => {
     if (unauthenticated.has(request.method)) {
+      return next(request);
+    }
+    if (optionalSession.has(request.method)) {
+      const session = await getActiveOrganizationSession(request.header);
+      request.contextValues.set(
+        callerKey,
+        session ? { kind: "session", session } : { kind: "anonymous" },
+      );
       return next(request);
     }
     const caller = await callerFor(request.method, request.header, pipelines, jobs);
@@ -91,10 +104,30 @@ export function callerOf(context: HandlerContext): Caller {
   return caller;
 }
 
+export function authenticatedCallerOf(context: HandlerContext): AuthenticatedCaller {
+  const caller = callerOf(context);
+  if (caller.kind === "anonymous") {
+    throw new Error("a handler that serves only authenticated callers ran for an anonymous one");
+  }
+  return caller;
+}
+
+export function optionalSessionCallerOf(
+  context: HandlerContext,
+): Extract<Caller, { kind: "session" | "anonymous" }> {
+  const caller = callerOf(context);
+  if (caller.kind !== "session" && caller.kind !== "anonymous") {
+    throw new Error(
+      `a handler that serves sessions and anonymous callers ran for a ${caller.kind} caller`,
+    );
+  }
+  return caller;
+}
+
 export function sessionOf(context: HandlerContext): ActiveOrganizationSession {
   const caller = callerOf(context);
   if (caller.kind !== "session") {
-    throw new Error("a handler that serves only sessions ran for a pipeline or a job");
+    throw new Error(`a handler that serves only sessions ran for a ${caller.kind} caller`);
   }
   return caller.session;
 }

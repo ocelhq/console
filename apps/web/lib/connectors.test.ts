@@ -184,7 +184,7 @@ describe("Ocel Cloud's reach", () => {
       );
 
       const configure = await claimsFor(reach, ProviderService.method.configure);
-      const set = await claimsFor(reach, VariableStoreService.method.setValue);
+      const set = await claimsFor(reach, VariableStoreService.method.setValues);
       expect(configure.aud).toBe(cloudOffer.audience);
       expect(configure.scope).toEqual(["apps.read"]);
       expect(set.scope).toEqual(["variables.write"]);
@@ -225,9 +225,9 @@ describe("an endpoint's reach", () => {
 
       const listed = await claimsFor(reach, VariableStoreService.method.listValues);
       expect(listed.scope).toEqual(["variables.read"]);
-      await expect(reach?.endpoint.authorize(VariableStoreService.method.setValue)).rejects.toThrow(
-        /allows/,
-      );
+      await expect(
+        reach?.endpoint.authorize(VariableStoreService.method.setValues),
+      ).rejects.toThrow(/allows/);
       expect(reach?.ability).toEqual({ write: false, reveal: false });
     } finally {
       await deputy.cleanup();
@@ -260,8 +260,8 @@ describe("an endpoint's reach", () => {
         resolvedRow(row),
       );
 
-      expect(owned?.serves(VariableStoreService.method.setValue)).toBe(true);
-      expect(membered?.serves(VariableStoreService.method.setValue)).toBe(false);
+      expect(owned?.serves(VariableStoreService.method.setValues)).toBe(true);
+      expect(membered?.serves(VariableStoreService.method.setValues)).toBe(false);
       expect(owned?.serves(ProviderService.method.rollback)).toBe(false);
 
       await db

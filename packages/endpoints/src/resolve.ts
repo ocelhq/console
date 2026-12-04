@@ -1,6 +1,5 @@
 import { type Scope, scopeClaimed, USER_SCOPES } from "@console/connectors";
 import { ProviderService } from "@console/connectors/gen/provider/contract/v1/contract_pb";
-import { CostService } from "@console/connectors/gen/provider/cost/v1/cost_pb";
 import { VariableStoreService } from "@console/connectors/gen/provider/variablestore/v1/variablestore_pb";
 import { RunnerService } from "@console/connectors/gen/runner/v1/runner_pb";
 import { db } from "@console/db";
@@ -11,9 +10,7 @@ import { type CloudOffer, OCEL_CLOUD_TARGET, readCloudOffer } from "./offer";
 
 export const OCEL_CLOUD_ID = "ocel-cloud";
 
-const CONTROL_SERVICES = [ProviderService, VariableStoreService, CostService].map(
-  (service) => service.typeName,
-);
+const CONTROL_SERVICES = [ProviderService, VariableStoreService].map((service) => service.typeName);
 
 export interface ResolvedEndpoint {
   id: string;

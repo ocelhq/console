@@ -12,7 +12,7 @@ import {
   requiredScope,
   roleClaimOf,
 } from "@console/connectors";
-import { SetValueRequestSchema } from "@console/connectors/gen/provider/variablestore/v1/variablestore_pb";
+import { SetValuesRequestSchema } from "@console/connectors/gen/provider/variablestore/v1/variablestore_pb";
 import {
   type Job,
   JobCommand,
@@ -197,12 +197,12 @@ function answered(input: JobInput, answer: Answer): string {
         );
       }
       for (const [i, { folder, key, value }] of answer.values.entries()) {
-        const set = create(SetValueRequestSchema, {
+        const set = create(SetValuesRequestSchema, {
           tier: input.need.value.tier,
-          coordinate: { slug: "web", folder, key },
-          value,
+          slug: "web",
+          values: [{ coordinate: { slug: "web", folder, key }, value }],
         });
-        const result = validator.validate(SetValueRequestSchema, set);
+        const result = validator.validate(SetValuesRequestSchema, set);
         if (result.kind !== "valid") {
           throw new ConnectError(
             `${given[i]} can't be stored: ${result.error.message}`,
