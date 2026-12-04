@@ -1,6 +1,6 @@
 {
   "name": "@ocelhq/variables-ui",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "description": "the variables table, rendered by the CLI's env ui and by the console",
   "license": "Apache-2.0",
